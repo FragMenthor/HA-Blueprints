@@ -1,107 +1,112 @@
 blueprint:
-  name: "Dimmer por Modo + Reversão por Inatividade [ZG-101Z_D_1 (Z2M)]"
-  description: >
-    Controla luz e switch a com ZG-101Z_D_1 via Zigbee2MQTT.
-    Actions: single, double, hold, rotate_left/right.
-    Inclui:
-    • Reversão automática após X segundos sem ações
-    • Reset do modo para Brilho quando a luz desliga
-    • Modo Cor: primeira alteração força brilho a 100%
-    • Modo Temperatura: incremento calculado manualmente (mireds)
-  domain: automation
+  name: Dimmer por Modo + Reversão por Inatividade [ZG-101Z_D_1 (Z2M)]
+  description: 'Controla luz e switch a com ZG-101Z_D_1 via Zigbee2MQTT. Actions:
+    single, double, hold, rotate_left/right. Inclui: • Reversão automática após X
+    segundos sem ações • Reset do modo para Brilho quando a luz desliga • Modo Cor:
+    primeira alteração força brilho a 100% • Modo Temperatura: incremento calculado
+    manualmente (mireds)
 
+    '
+  domain: automation
   input:
     topic_action:
-      name: "Tópico MQTT (action)"
-      description: "Ex.: zigbee2mqtt/Dimmer Quarto Rafaela/action"
+      name: Tópico MQTT (action)
+      description: 'Ex.: zigbee2mqtt/Dimmer Quarto Rafaela/action'
       selector:
-        text: {}
-
+        text:
+          multiline: false
+          multiple: false
     luz:
-      name: "Luz a controlar"
+      name: Luz a controlar
       selector:
         entity:
-          domain: light
-
+          domain:
+          - light
+          multiple: false
+          reorder: false
     tv:
-      name: "TV / Switch a controlar (para hold)"
+      name: TV / Switch a controlar (para hold)
       selector:
         entity:
-          domain: switch
-
+          domain:
+          - switch
+          multiple: false
+          reorder: false
     modo:
-      name: "Input Select do modo"
+      name: Input Select do modo
       selector:
         entity:
-          domain: input_select
-
+          domain:
+          - input_select
+          multiple: false
+          reorder: false
     rotulo_brilho:
-      name: "Rótulo — Brilho"
-      default: "Brilho"
+      name: Rótulo — Brilho
+      default: Brilho
       selector:
-        text: {}
-
+        text:
+          multiline: false
+          multiple: false
     rotulo_cor:
-      name: "Rótulo — Cor"
-      default: "Cor"
+      name: Rótulo — Cor
+      default: Cor
       selector:
-        text: {}
-
+        text:
+          multiline: false
+          multiple: false
     rotulo_temp:
-      name: "Rótulo — Temperatura"
-      default: "Temperatura"
+      name: Rótulo — Temperatura
+      default: Temperatura
       selector:
-        text: {}
-
+        text:
+          multiline: false
+          multiple: false
     passo_brilho:
-      name: "Incremento brilho (%)"
+      name: Incremento brilho (%)
       default: 10
       selector:
         number:
-          min: 1
-          max: 100
-          step: 1
-
+          min: 1.0
+          max: 100.0
+          step: 1.0
+          mode: slider
     passo_cor:
-      name: "Incremento cor (Hue graus)"
+      name: Incremento cor (Hue graus)
       default: 20
       selector:
         number:
-          min: 1
-          max: 90
-          step: 1
-
+          min: 1.0
+          max: 90.0
+          step: 1.0
+          mode: slider
     passo_temp:
-      name: "Incremento temperatura (mireds)"
+      name: Incremento temperatura (mireds)
       default: 50
       selector:
         number:
-          min: 5
-          max: 200
-          step: 5
-
+          min: 5.0
+          max: 200.0
+          step: 5.0
+          mode: slider
     segundos_reverter:
-      name: "Timeout para reverter para Brilho"
+      name: Timeout para reverter para Brilho
       default: 30
       selector:
         number:
-          min: 5
-          max: 600
-          step: 5
-
+          min: 5.0
+          max: 600.0
+          step: 5.0
+          mode: slider
+  source_url: https://github.com/FragMenthor/HA-Blueprints/blob/main/Dimmer_ZG-101Z_D_1.yaml
 mode: restart
-
 trigger:
-  - platform: mqtt
-    topic: !input topic_action
-    id: "z2m_action"
-
-  # Trigger adicional → quando luz desliga, forçar modo Brilho
-  - platform: state
-    entity_id: !input luz
-    to: "off"
-    id: "luz_desligou"
-
+- platform: mqtt
+  topic: !input topic_action
+  id: z2m_action
+- platform: state
+  entity_id: !input luz
+  to: 'off'
+  id: luz_desligou
 variables:
   luz: !input luz
   tv: !input tv
@@ -113,148 +118,105 @@ variables:
   passo_cor: !input passo_cor
   passo_temp: !input passo_temp
   segundos_reverter: !input segundos_reverter
-  acao: "{{ trigger.payload | default('', true) | lower }}"
-
+  acao: '{{ trigger.payload | default('''', true) | lower }}'
 action:
-  - choose:
-
-      # ---------------------------
-      # 1) Luz desligou → reset modo
-      # ---------------------------
-      - conditions: "{{ trigger.id == 'luz_desligou' }}"
+- choose:
+  - conditions: '{{ trigger.id == ''luz_desligou'' }}'
+    sequence:
+    - service: input_select.select_option
+      target:
+        entity_id: '{{ modo }}'
+      data:
+        option: '{{ rotulo_brilho }}'
+  - conditions: '{{ trigger.id == ''z2m_action'' }}'
+    sequence:
+    - choose:
+      - conditions: '{{ acao == ''single'' }}'
         sequence:
-          - service: input_select.select_option
-            target:
-              entity_id: "{{ modo }}"
-            data:
-              option: "{{ rotulo_brilho }}"
-
-      # ---------------------------
-      # 2) Ações Z2M
-      # ---------------------------
-      - conditions: "{{ trigger.id == 'z2m_action' }}"
+        - service: light.toggle
+          target:
+            entity_id: '{{ luz }}'
+      - conditions: '{{ acao == ''double'' }}'
         sequence:
+        - service: input_select.select_next
+          target:
+            entity_id: '{{ modo }}'
+      - conditions: '{{ acao == ''hold'' }}'
+        sequence:
+        - service: switch.toggle
+          target:
+            entity_id: '{{ tv }}'
+      - conditions: '{{ acao in [''rotate_left'',''rotate_right''] }}'
+        sequence:
+        - choose:
+          - conditions: '{{ states(modo) == rotulo_brilho }}'
+            sequence:
+            - service: light.turn_on
+              target:
+                entity_id: '{{ luz }}'
+              data:
+                brightness_step_pct: "{% if acao == 'rotate_right' %}\n  {{ passo_brilho
+                  }}\n{% else %}\n  {{ -passo_brilho }}\n{% endif %}\n"
+          - conditions: '{{ states(modo) == rotulo_temp }}'
+            sequence:
+            - variables:
+                min_k: "{{ state_attr(luz,'min_color_temp_kelvin') | int(2000) }}"
+                max_k: "{{ state_attr(luz,'max_color_temp_kelvin') | int(6535) }}"
+                kelvin_atual: "{{ state_attr(luz,'color_temp_kelvin') | int(0) }}"
+                mired_atual: "{{ ((1000000 / kelvin_atual) | round(0) | int) if kelvin_atual > 0 else 300 }}"
+                mired_novo: >-
+                  {% set minv = (1000000 / max_k) | round(0, 'ceil') | int %}
+                  {% set maxv = (1000000 / min_k) | round(0, 'floor') | int %}
+                  {% if acao == 'rotate_right' %}
+                    {% set v = mired_atual - passo_temp %}
+                  {% else %}
+                    {% set v = mired_atual + passo_temp %}
+                  {% endif %}
+                  {{ [maxv, [minv, v] | max] | min }}
+                kelvin_novo: "{{ (1000000 / (mired_novo | float)) | round(0) | int }}"
+            - service: light.turn_on
+              target:
+                entity_id: '{{ luz }}'
+              data:
+                color_temp_kelvin: '{{ kelvin_novo }}'
+          - conditions: '{{ states(modo) == rotulo_cor }}'
+            sequence:
+            - variables:
+                hue_atual: "{{ (state_attr(luz,'hs_color') or [0, 0])[0] | float(0) }}"
+                sat_atual: 100
+                brilho_atual: "{{ state_attr(luz,'brightness') | int(255) }}"
+                forcar_brilho: "{{ brilho_atual < 250 or states(luz) == 'off' }}"
+                hue_novo: "{% if acao == 'rotate_right' %}\n  {{ (hue_atual + passo_cor)
+                  % 360 }}\n{% else %}\n  {{ (hue_atual - passo_cor) % 360 }}\n{%
+                  endif %}\n"
+            - if: '{{ forcar_brilho }}'
+              then:
+              - service: light.turn_on
+                target:
+                  entity_id: '{{ luz }}'
+                data:
+                  brightness: 255
+            - service: light.turn_on
+              target:
+                entity_id: '{{ luz }}'
+              data:
+                hs_color:
+                - '{{ hue_novo }}'
+                - '{{ sat_atual }}'
+    - if: '{{ states(modo) != rotulo_brilho }}'
+      then:
+      - wait_for_trigger:
+        - platform: mqtt
+          topic: !input topic_action
+        timeout: '{% set s = segundos_reverter|int %} {{ ''%02d:%02d:%02d''|format(s//3600,(s%3600)//60,s%60)
+          }}
 
-          - choose:
-
-              # single → toggle luz
-              - conditions: "{{ acao == 'single' }}"
-                sequence:
-                  - service: light.toggle
-                    target:
-                      entity_id: "{{ luz }}"
-
-              # double → próximo modo
-              - conditions: "{{ acao == 'double' }}"
-                sequence:
-                  - service: input_select.select_next
-                    target:
-                      entity_id: "{{ modo }}"
-
-              # hold → toggle TV
-              - conditions: "{{ acao == 'hold' }}"
-                sequence:
-                  - service: switch.toggle
-                    target:
-                      entity_id: "{{ tv }}"
-
-              # rotate
-              - conditions: "{{ acao in ['rotate_left','rotate_right'] }}"
-                sequence:
-                  - choose:
-
-                      # ------------------------------
-                      # MODO BRILHO
-                      # ------------------------------
-                      - conditions: "{{ states(modo) == rotulo_brilho }}"
-                        sequence:
-                          - service: light.turn_on
-                            target:
-                              entity_id: "{{ luz }}"
-                            data:
-                              brightness_step_pct: >
-                                {% if acao == 'rotate_right' %}
-                                  {{ passo_brilho }}
-                                {% else %}
-                                  {{ -passo_brilho }}
-                                {% endif %}
-
-                      # ------------------------------
-                      # MODO TEMPERATURA — mireds manual
-                      # ------------------------------
-                      - conditions: "{{ states(modo) == rotulo_temp }}"
-                        sequence:
-                          - variables:
-                              mired_atual: >
-                                {{ state_attr(luz,'color_temp') 
-                                   | default(300) }}
-                              mired_novo: >
-                                {% set minv = 153 %}
-                                {% set maxv = 500 %}
-                                {% if acao == 'rotate_right' %}
-                                  {% set v = mired_atual - passo_temp %}
-                                {% else %}
-                                  {% set v = mired_atual + passo_temp %}
-                                {% endif %}
-                                {{ [maxv, [minv, v]|max]|min }}
-                          - service: light.turn_on
-                            target:
-                              entity_id: "{{ luz }}"
-                            data:
-                              color_temp: "{{ mired_novo }}"
-
-                      # ------------------------------
-                      # MODO COR — primeiro toque → brilho = 100%
-                      # ------------------------------
-                      - conditions: "{{ states(modo) == rotulo_cor }}"
-                        sequence:
-                          - variables:
-                              hue_atual: "{{ state_attr(luz,'hs_color')[0] | default(0) }}"
-                              sat_atual: 100
-                              brilho_atual: "{{ state_attr(luz,'brightness') | default(255) }}"
-                              forcar_brilho: "{{ brilho_atual < 250 or states(luz)=='off' }}"
-                              hue_novo: >
-                                {% if acao == 'rotate_right' %}
-                                  {{ (hue_atual + passo_cor) % 360 }}
-                                {% else %}
-                                  {{ (hue_atual - passo_cor) % 360 }}
-                                {% endif %}
-
-                          # Se for o primeiro movimento → brilho = 100%
-                          - if: "{{ forcar_brilho }}"
-                            then:
-                              - service: light.turn_on
-                                target:
-                                  entity_id: "{{ luz }}"
-                                data:
-                                  brightness: 255
-
-                          # Agora altera HUE
-                          - service: light.turn_on
-                            target:
-                              entity_id: "{{ luz }}"
-                            data:
-                              hs_color:
-                                - "{{ hue_novo }}"
-                                - "{{ sat_atual }}"
-
-          # ----------------------------------------------
-          # Reversão automática para modo "Brilho"
-          # ----------------------------------------------
-          - if: "{{ states(modo) != rotulo_brilho }}"
-            then:
-              - wait_for_trigger:
-                  - platform: mqtt
-                    topic: !input topic_action
-                timeout: >
-                  {% set s = segundos_reverter|int %}
-                  {{ '%02d:%02d:%02d'|format(s//3600,(s%3600)//60,s%60) }}
-                continue_on_timeout: true
-
-              - if: "{{ not wait.completed and states(modo) != rotulo_brilho }}"
-                then:
-                  - service: input_select.select_option
-                    target:
-                      entity_id: "{{ modo }}"
-                    data:
-                      option: "{{ rotulo_brilho }}"
+          '
+        continue_on_timeout: true
+      - if: '{{ not wait.completed and states(modo) != rotulo_brilho }}'
+        then:
+        - service: input_select.select_option
+          target:
+            entity_id: '{{ modo }}'
+          data:
+            option: '{{ rotulo_brilho }}'
